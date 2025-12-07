@@ -1,0 +1,8 @@
+dataset: gsm8k_like
+dataset_path: data/eval/gsm8k_like.jsonl  # TODO: supply GSM8K-like eval set with fields: id, problem, answer, difficulty
+sample_size: 200
+seed: 123
+prompt_style: direct  # direct | cot
+max_new_tokens: 64
+temperature: 0.0
+top_p: 1.0

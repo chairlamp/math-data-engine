@@ -1,0 +1,54 @@
+Metadata-Version: 2.4
+Name: math-data-engine
+Version: 0.1.0
+Summary: Lightweight math data engine for generating and curating arithmetic word problems.
+Author-email: Math Data Engine <noreply@example.com>
+License: MIT
+Requires-Python: >=3.9
+Description-Content-Type: text/markdown
+License-File: LICENSE
+Requires-Dist: typer>=0.9.0
+Requires-Dist: pydantic<2.0,>=1.10.0
+Requires-Dist: PyYAML>=6.0
+Requires-Dist: tqdm>=4.65.0
+Requires-Dist: orjson>=3.9.0
+Requires-Dist: jinja2>=3.1.0
+Requires-Dist: rapidfuzz>=3.5.0
+Requires-Dist: rich>=13.0.0
+Requires-Dist: sympy>=1.12
+Provides-Extra: openai
+Requires-Dist: openai>=1.9.0; extra == "openai"
+Provides-Extra: train
+Requires-Dist: transformers>=4.36.0; extra == "train"
+Requires-Dist: datasets>=2.14.0; extra == "train"
+Requires-Dist: peft>=0.7.0; extra == "train"
+Requires-Dist: accelerate>=0.23.0; extra == "train"
+Requires-Dist: evaluate>=0.4.0; extra == "train"
+Requires-Dist: torch>=2.1.0; extra == "train"
+Dynamic: license-file
+
+# Math Data Engine
+Lightweight pipeline for generating, cleaning, and packaging arithmetic word-problem data without requiring an external LLM for the MVP.
+
+## Quickstart (end-to-end)
+1) `python -m venv .venv && source .venv/bin/activate`
+2) `pip install -e .[openai,train]`  (or `pip install -e .`)
+3) `mathde hello`
+4) `mathde gen --config configs/gen_easy.yaml --out data/raw/easy.jsonl`
+5) `mathde filter --inp data/raw/easy.jsonl --out data/processed/easy_clean.jsonl`
+6) `mathde make-dataset --campaigns data/processed/easy_clean.jsonl --out data/processed/math-data-engine-v1.jsonl`
+7) `mathde stats --in data/processed/math-data-engine-v1.jsonl --out outputs/stats.json`
+8) `mathde leak-check --train data/processed/math-data-engine-v1.jsonl --eval data/eval/gsm8k_like.jsonl --out outputs/leakage/report.json` (requires eval set)
+9) `mathde eval --model <hf_model_name> --dataset gsm8k_like --config configs/eval_gsm8k.yaml --out outputs/eval/baseline.json` (requires HF model + eval data)
+10) Open `notebooks/00_report_template.ipynb` to compare baseline vs finetuned results later.
+
+## Layout
+- `configs/` generation/training YAMLs (templater by default)
+- `math_data_engine/` Typer CLI, generator, filters, scoring, export, eval stubs
+- `data/` raw + processed outputs (sample file kept; rest ignored)
+- `notebooks/00_report_template.ipynb` reporting scaffold
+
+## Notes
+- Domain v1: easy/medium/hard arithmetic word problems (2–5 steps, +/−/×/÷) with optional decimals and template IDs for diversity tracking.
+- Filtering validates schema, checks arithmetic consistency, deduplicates (including against eval corpora), and tags difficulty/quality.
+- Stats + dataset card summarize difficulty, operations, steps, and template diversity; leakage checker guards against train/eval overlap.

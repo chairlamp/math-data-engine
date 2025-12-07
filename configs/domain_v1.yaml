@@ -1,0 +1,23 @@
+difficulty_levels:
+  easy:
+    steps: [2, 3]
+    numbers: [1, 100]
+    operations: ["+", "-", "*"]
+    decimals: false
+  medium:
+    steps: [3, 4]
+    numbers: [1, 500]
+    operations: ["+", "-", "*", "/"]
+    decimals: true
+  hard:
+    steps: [4, 5]
+    numbers: [1, 1000]
+    operations: ["+", "-", "*", "/"]
+    decimals: true
+target_distribution:
+  easy: 0.4
+  medium: 0.4
+  hard: 0.2
+contexts: ["money", "time", "quantities", "distances", "classroom items"]
+answer_format: "numeric string"
+notes: "Aligned with grade-school to intermediate arithmetic word problems for v1."

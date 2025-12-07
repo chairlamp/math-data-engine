@@ -1,0 +1,1 @@
+{"id":"sample-1","problem":"Alex has 10 books and buys 5 more. How many books does Alex have now?","solution_final":"15","cot_steps":["10 + 5 = 15"],"difficulty":"easy","source_tag":"sample","quality_score":0.95,"verification_passed":true}

@@ -1,0 +1,18 @@
+difficulty: hard
+backend: templater
+operations: ["+", "-", "*", "/"]
+num_samples: 150
+min_steps: 4
+max_steps: 5
+start_range: [100, 900]
+step_range: [5, 150]
+allow_decimals: true
+decimal_places: 2
+allow_negative: true
+enforce_integer_division: false
+seed: 41
+source_tag: templater-hard
+template_ids: ["templater:v1", "templater:chained", "templater:balance"]
+names: ["Alex", "Jordan", "Sam", "Taylor", "Jamie", "Riley", "Avery", "Morgan", "Casey", "Harper", "Dakota"]
+items: ["dollars", "kilometers", "pounds", "minutes", "pages", "points", "beads", "marbles"]
+settings: ["during a fundraiser", "while budgeting for a trip", "during a training plan", "at the science fair"]

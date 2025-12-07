@@ -1,0 +1,18 @@
+difficulty: mixed
+backend: templater
+operations: ["+", "-", "*", "/"]
+num_samples: 300
+min_steps: 2
+max_steps: 5
+start_range: [10, 600]
+step_range: [2, 80]
+allow_decimals: true
+decimal_places: 1
+allow_negative: true
+enforce_integer_division: false
+seed: 99
+source_tag: templater-mixed
+template_ids: ["templater:v1", "templater:gain-loss", "templater:grouping", "templater:mixed"]
+names: ["Alex", "Jordan", "Sam", "Taylor", "Jamie", "Riley", "Avery", "Morgan", "Casey", "Harper"]
+items: ["apples", "books", "dollars", "minutes", "miles", "stickers", "tickets", "steps"]
+settings: ["during a school project", "at the market", "while training", "while budgeting", "during a game"]

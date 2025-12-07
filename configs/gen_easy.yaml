@@ -1,0 +1,18 @@
+difficulty: easy
+backend: templater
+operations: ["+", "-", "*"]
+num_samples: 300
+min_steps: 2
+max_steps: 3
+start_range: [10, 80]
+step_range: [1, 25]
+allow_decimals: false
+decimal_places: 0
+allow_negative: false
+enforce_integer_division: true
+seed: 17
+source_tag: templater-easy
+template_ids: ["templater:v1", "templater:gain-loss"]
+names: ["Alex", "Jordan", "Sam", "Taylor", "Jamie", "Riley", "Avery", "Morgan"]
+items: ["apples", "books", "coins", "dollars", "stickers", "tickets", "pencils", "minutes"]
+settings: ["during a school fair", "at the market", "in a classroom project", "while saving for a trip"]
