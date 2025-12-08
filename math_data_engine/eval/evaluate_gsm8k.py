@@ -4,7 +4,7 @@ import json
 import random
 import re
 from pathlib import Path
-from typing import Any, Dict
+from typing import Any, Dict, Optional
 
 import yaml
 
@@ -43,8 +43,26 @@ def _load_model(model_name: str):
             "transformers (and torch) are required for evaluation; install with `pip install -e .[train]`"
         ) from exc
 
-    tokenizer = AutoTokenizer.from_pretrained(model_name)
-    model = AutoModelForCausalLM.from_pretrained(model_name)
+    adapter_path: Optional[Path] = None
+    base_model_name = model_name
+    model_path = Path(model_name)
+    if model_path.exists() and model_path.is_dir():
+        base_file = model_path / "base_model.txt"
+        if base_file.exists():
+            base_model_name = base_file.read_text().strip()
+            adapter_path = model_path
+
+    tokenizer_name = adapter_path if adapter_path else base_model_name
+    tokenizer = AutoTokenizer.from_pretrained(tokenizer_name)
+    model = AutoModelForCausalLM.from_pretrained(base_model_name)
+    if adapter_path:
+        try:
+            from peft import PeftModel  # type: ignore
+        except Exception as exc:  # pragma: no cover - optional dependency
+            raise ImportError(
+                "peft is required to load LoRA adapters; install with `pip install -e .[train]`"
+            ) from exc
+        model = PeftModel.from_pretrained(model, adapter_path)
     device = "cuda" if torch.cuda.is_available() else "cpu"
     model.to(device)
     model.eval()

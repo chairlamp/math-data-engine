@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import yaml
 from pathlib import Path
 from typing import List, Optional
 
@@ -14,6 +15,13 @@ from math_data_engine.filters import run_filters
 from math_data_engine.filters.leakage import check_against_corpus
 from math_data_engine.filters.syntax import validate_schema
 from math_data_engine.generator import generate_from_config
+from math_data_engine.pipeline import (
+    DataEnginePipeline,
+    EvalParams,
+    FilterParams,
+    ScoringParams,
+)
+from math_data_engine.scoring import run_scoring
 from math_data_engine.types import sample_to_dict
 
 console = Console()
@@ -58,14 +66,15 @@ def filter(
         for path in dedup_against:
             eval_problems.extend([r.get("problem", "") for r in read_jsonl(path)])
 
-    filtered = run_filters(
-        raw_records,
+    params = FilterParams(
         dedup_threshold=dedup_threshold,
-        dedup_against=eval_problems,
         dedup_against_threshold=dedup_against_threshold,
+        dedup_against_problems=eval_problems,
     )
-    write_jsonl(out, [sample_to_dict(sample) for sample in filtered])
-    console.print(f"Filtered {len(filtered)} of {len(raw_records)} records into {out}")
+    filtered = run_filters(raw_records, params)
+    scored = run_scoring(filtered, ScoringParams())
+    write_jsonl(out, scored)
+    console.print(f"Filtered {len(scored)} of {len(raw_records)} records into {out}")
 
 
 @app.command("make-dataset")
@@ -159,10 +168,45 @@ def train_cmd(
     out: Path = typer.Option(Path("outputs/lora"), "--out", "-o", help="Output checkpoint directory."),
     config: Path = typer.Option(Path("configs/train_lora.yaml"), "--config", "-c", help="Training config path."),
 ) -> None:
-    from math_data_engine.eval.train_lora import train
+    from math_data_engine.eval.train_lora import train_lora
 
-    results = train(model=model, data_path=data, output_dir=out, config=config)  # type: ignore[arg-type]
-    console.print(f"Train stub finished: {results}")
+    cfg = yaml.safe_load(config.read_text()) if config.exists() else {}
+    epochs = cfg.get("train_epochs", cfg.get("epochs", cfg.get("num_train_epochs", 1)))
+    batch_size = cfg.get(
+        "per_device_train_batch_size", cfg.get("batch_size", cfg.get("train_batch_size", 2))
+    )
+    params = EvalParams(
+        mode="finetuned",
+        model=model,
+        train_path=data,
+        lora_out=out,
+        train_epochs=epochs,
+        learning_rate=cfg.get("learning_rate", 5e-4),
+        per_device_train_batch_size=batch_size,
+        max_train_samples=cfg.get("max_train_samples"),
+        train_include_cot=cfg.get("train_include_cot", False),
+        train_max_length=cfg.get("train_max_length", 256),
+    )
+    ckpt_path = train_lora(model_name=model, train_path=data, out_dir=out, params=params)
+    console.print(f"LoRA training finished. Checkpoint at {ckpt_path}")
+
+
+@app.command("run-pipeline")
+def run_pipeline(config: Path = typer.Option(..., "--config", "-c", exists=True, help="Pipeline YAML config.")) -> None:
+    pipeline = DataEnginePipeline.from_yaml(config)
+    records = pipeline.run_generation()
+    console.print(f"Generation produced {len(records)} records.")
+    records = pipeline.run_filter(records)
+    console.print(f"Filtering kept {len(records)} records.")
+    records = pipeline.run_scoring(records)
+    console.print("Scoring completed.")
+    export_artifacts = pipeline.run_export(records)
+    console.print(
+        f"Exported dataset to {pipeline.export_params.out_path} (manifest: {export_artifacts.get('manifest_path')}, card: {export_artifacts.get('card_path')})"
+    )
+    if pipeline.eval_params:
+        metrics = pipeline.run_eval()
+        console.print(f"Eval metrics: {metrics}")
 
 
 def main() -> None:

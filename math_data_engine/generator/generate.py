@@ -2,12 +2,16 @@ from __future__ import annotations
 
 import random
 from pathlib import Path
-from typing import Any, Dict, List, Sequence, Tuple
+from typing import Any, Dict, List, Sequence, Tuple, TYPE_CHECKING
 
 import yaml
 
 from math_data_engine.generator import templates
+from math_data_engine.generator.llm_client import HFLocalClient, LLMClient, OpenAIClient
 from math_data_engine.types import Sample, new_id
+
+if TYPE_CHECKING:
+    from math_data_engine.pipeline import GenerationParams
 
 
 def load_config(config_path: Path) -> Dict[str, Any]:
@@ -176,20 +180,21 @@ def _generate_single(
     )
 
 
-def generate_from_config(config_path: Path) -> List[Sample]:
-    cfg = load_config(config_path)
+def _ensure_seed(seed: Any) -> None:
+    if seed is not None:
+        random.seed(seed)
+
+
+def _generate_templater(cfg: Dict[str, Any]) -> List[Sample]:
     backend = cfg.get("backend", "templater")
     if backend != "templater":
-        raise ValueError(f"Backend '{backend}' not supported in the MVP")
-
+        raise ValueError(f"Backend '{backend}' not supported for templater path")
     num_samples = int(cfg.get("num_samples", 10))
     min_steps = int(cfg.get("min_steps", 2))
     max_steps = int(cfg.get("max_steps", 4))
     start_range = cfg.get("start_range", [6, 24])
     step_range = cfg.get("step_range", [2, 9])
-    seed = cfg.get("seed")
-    if seed is not None:
-        random.seed(seed)
+    _ensure_seed(cfg.get("seed"))
 
     samples: List[Sample] = []
     for _ in range(num_samples):
@@ -197,3 +202,100 @@ def generate_from_config(config_path: Path) -> List[Sample]:
         sample = _generate_single(cfg, steps, start_range, step_range)
         samples.append(sample)
     return samples
+
+
+def _build_llm_client(params: "GenerationParams") -> LLMClient:
+    backend = params.llm_backend or "openai"
+    common = dict(
+        model=params.llm_model,
+        temperature=params.llm_temperature,
+        max_tokens=params.llm_max_tokens,
+        top_p=params.llm_top_p,
+        system_prompt=params.system_prompt,
+    )
+    if backend == "openai":
+        return OpenAIClient(**common, **params.llm_client_kwargs)
+    if backend == "hf-local":
+        return HFLocalClient(**common, device=params.llm_device, **params.llm_client_kwargs)
+    raise ValueError(f"Unsupported LLM backend: {backend}")
+
+
+def _generate_with_llm(params: "GenerationParams") -> List[dict]:
+    cfg = {
+        "difficulty": params.difficulty,
+        "operations": params.operations or ["+", "-"],
+        "context_category": params.context_category,
+        "names": params.names or list(templates.DEFAULT_NAMES),
+    }
+    client = _build_llm_client(params)
+    prompts = [
+        templates.build_prompt(cfg, template_id=params.prompt_template or "word_problem_v1")
+        for _ in range(params.num_samples)
+    ]
+    schema_hint = {
+        "problem": "",
+        "cot_steps": [],
+        "solution_final": "",
+        "difficulty": params.difficulty,
+    }
+    outputs = client.generate_batch(prompts, schema_hint=schema_hint)
+    records: List[dict] = []
+    for raw in outputs:
+        problem = str(raw.get("problem", "")).strip()
+        cot_steps = raw.get("cot_steps") or []
+        if isinstance(cot_steps, str):
+            cot_steps = [cot_steps]
+        record = {
+            "id": new_id(),
+            "problem": problem,
+            "solution_final": str(raw.get("solution_final", "")).strip(),
+            "cot_steps": cot_steps,
+            "difficulty": raw.get("difficulty", params.difficulty),
+            "source_tag": params.source_tag,
+            "quality_score": 0.0,
+            "verification_passed": False,
+            "template_id": params.prompt_template or "llm",
+        }
+        records.append(record)
+    return records
+
+
+def run_generation(params: "GenerationParams") -> List[dict]:
+    """Main entrypoint for generation using templater or LLM backend."""
+    if params.backend == "templater":
+        cfg = {
+            "backend": "templater",
+            "num_samples": params.num_samples,
+            "min_steps": params.min_steps,
+            "max_steps": params.max_steps,
+            "start_range": params.start_range,
+            "step_range": params.step_range,
+            "allow_decimals": params.allow_decimals,
+            "decimal_places": params.decimal_places,
+            "allow_negative": params.allow_negative,
+            "enforce_integer_division": params.enforce_integer_division,
+            "operations": params.operations,
+            "template_ids": params.template_ids,
+            "names": params.names,
+            "items": params.items,
+            "settings": params.settings,
+            "difficulty": params.difficulty,
+            "source_tag": params.source_tag,
+            "seed": params.seed,
+            "plus_verbs": params.plus_verbs,
+            "minus_verbs": params.minus_verbs,
+            "times_verbs": params.times_verbs,
+            "divide_verbs": params.divide_verbs,
+            "context_category": params.context_category,
+        }
+        samples = _generate_templater(cfg)
+        return [s.dict() for s in samples]
+    if params.backend == "llm":
+        return _generate_with_llm(params)
+    raise ValueError(f"Unsupported generation backend: {params.backend}")
+
+
+def generate_from_config(config_path: Path) -> List[Sample]:
+    """Legacy helper for CLI gen command; templater backend only."""
+    cfg = load_config(config_path)
+    return _generate_templater(cfg)

@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import random
-from typing import List, Sequence, Tuple
+from typing import Dict, List, Sequence, Tuple
+
+from jinja2 import Template
 
 DEFAULT_NAMES: Tuple[str, ...] = (
     "Alex",
@@ -88,3 +90,29 @@ def render_problem_text(
     intro = f"{name} has {start_value} {item} {setting}."
     actions = " ".join(step_descriptions)
     return f"{intro} {actions} How many {item} does {name} have now?"
+
+
+PROMPT_TEMPLATES: Dict[str, str] = {
+    "word_problem_v1": """
+You are a data engine that emits JSON only.
+Create an arithmetic word problem with a clear chain-of-thought and final numeric answer.
+Respond with JSON of the form {"problem": "...", "cot_steps": [...], "solution_final": "...", "difficulty": "..."}.
+
+Difficulty: {{ difficulty }}
+Allowed operations: {{ operations }}
+Context: {{ context }}
+Names to pick from: {{ names }}
+""".strip(),
+}
+
+
+def build_prompt(config: dict, template_id: str = "word_problem_v1") -> str:
+    """Render a prompt for LLM-backed generation using a simple Jinja2 template."""
+    template_text = PROMPT_TEMPLATES.get(template_id) or PROMPT_TEMPLATES["word_problem_v1"]
+    tmpl = Template(template_text)
+    return tmpl.render(
+        difficulty=config.get("difficulty", "easy"),
+        operations=", ".join(config.get("operations", ["+", "-"])),
+        context=config.get("context_category", "school"),
+        names=", ".join(config.get("names", DEFAULT_NAMES)),
+    )

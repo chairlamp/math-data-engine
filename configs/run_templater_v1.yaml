@@ -1,0 +1,32 @@
+generation:
+  backend: templater
+  num_samples: 200
+  min_steps: 2
+  max_steps: 4
+  start_range: [6, 24]
+  step_range: [2, 9]
+  seed: 123
+  source_tag: templater-run
+  difficulty: mixed
+
+filter:
+  enable_consistency: true
+  require_consistency: true
+  dedup_threshold: 0.92
+  dedup_against_threshold: 0.95
+  min_steps: 2
+  min_problem_chars: 40
+
+scoring:
+  easy_max_steps: 2
+  medium_max_steps: 3
+  include_division_boost: true
+  use_llm_quality: false
+
+export:
+  dataset_id: math-data-engine
+  version: v1
+  out_path: data/processed/run_templater_v1.jsonl
+  stats_path: outputs/stats_run_templater_v1.json
+  write_card: true
+  write_manifest: true
